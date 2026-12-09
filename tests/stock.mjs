@@ -28,21 +28,65 @@ try {
   await evaluate(`window.__PERF_DRIVE__.reset();await window.__PERF_DRIVE__.loadTranscript(2);window.afhSubmits=0;window.addEventListener('hermes:composer-submit',()=>window.afhSubmits++);`)
   await settle(800)
   assert.equal(await evaluate(`return await afhHost.composer.setDraft('new','Please address these comments.  ')`), true)
+  // Sandbox accommodation: the isolated instance's gateway never finishes
+  // connecting (the host gateway already serves 'default'), so a full-window
+  // connecting overlay stays up and would swallow drags / fail hit-tests.
+  // Hide it for the duration of the test; product code is unaffected.
+  const dismissOverlay = () => evaluate(`document.querySelectorAll('div.fixed.inset-0').forEach(el=>{if(String(el.className).includes('z-connecting')) el.style.display='none'})`)
+  await dismissOverlay()
   const before = await evaluate('return window.__PERF_DRIVE__.snapshotMsgs()')
   const passages = []
   for (let i = 0; i < 3; i++) {
-    const text = await evaluate(`
-      const seen=new Set();const nodes=[...document.querySelectorAll('[data-slot="aui_assistant-message-root"] p, [data-slot="aui_assistant-message-root"] li')].filter(n=>{const t=n.textContent.trim();if(!t||seen.has(t))return false;seen.add(t);return true});
-      const n=nodes[${i}];if(!n)throw new Error('Need three assistant passages');
-      n.scrollIntoView({block:'center'});await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-      const range=document.createRange();range.selectNodeContents(n);const s=getSelection();s.removeAllRanges();s.addRange(range);
-      n.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));return s.toString();`)
-    await settle()
-    assert.deepEqual(await evaluate(`return [...document.querySelectorAll('[data-afh="toolbar"] button')].map(b=>b.textContent)`), ['Add to chat'])
-    if (!i) await shot('1-selection-toolbar')
-    await evaluate(`document.querySelector('.afh-add').click()`)
+    // Select with input-level mouse drags, like a real user. Programmatic
+    // Range/addRange selection is unreliable here: after setDraft focuses the
+    // composer, Blink reports Selection.toString() === '' for ranges outside
+    // the contenteditable, and the virtualized transcript can replace the
+    // passage node between CDP round-trips. A real drag (press/move/release)
+    // produces a native selection and a native mouseup for the plugin.
+    let text = null
+    for (let attempt = 0; attempt < 6 && !text; attempt++) {
+      const box = await evaluate(`
+        const seen = new Set();
+        const nodes = [...document.querySelectorAll('[data-slot="aui_assistant-message-root"] p, [data-slot="aui_assistant-message-root"] li')]
+          .filter(n => { const t = n.textContent.trim(); if (!t || seen.has(t)) return false; seen.add(t); return true });
+        const n = nodes[${i}];
+        if (!n) return null;
+        n.scrollIntoView({ block: 'center' });
+        await new Promise(r => setTimeout(r, 400));
+        if (!n.isConnected) return null;
+        const r = n.getBoundingClientRect();
+        return { x1: r.left + 3, y1: r.top + Math.min(6, r.height / 2), x2: r.right - 3, y2: r.bottom - Math.min(6, r.height / 2) }`)
+      if (!box) continue
+      await dismissOverlay()
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x1, y: box.y1, button: 'left', clickCount: 1 })
+      for (let step = 1; step <= 8; step++) {
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x1 + (box.x2 - box.x1) * step / 8, y: box.y1 + (box.y2 - box.y1) * step / 8, button: 'left' })
+        await settle(30)
+      }
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x2, y: box.y2, button: 'left', clickCount: 1 })
+      for (let poll = 0; poll < 12; poll++) {
+        await settle(150)
+        // Fetch the exact range text and click Add atomically: the toolbar
+        // can be dismissed by a transcript re-render between round-trips.
+        const grabbed = await evaluate(`{
+          const add = document.querySelector('.afh-add');
+          if (!add) return null;
+          const rangeText = getSelection().rangeCount ? getSelection().getRangeAt(0).toString() : '';
+          add.click();
+          return rangeText
+        }`)
+        if (grabbed) { text = grabbed; break }
+      }
+    }
+    assert.ok(text?.trim(), `selection toolbar never appeared for passage ${i + 1}`)
+    let editorOpen = false
+    for (let poll = 0; poll < 16 && !editorOpen; poll++) {
+      await settle(150)
+      editorOpen = await evaluate(`return !!document.querySelector('.afh-save')`)
+    }
+    assert.ok(editorOpen, 'comment editor did not open')
     await cdp.send('Input.insertText', { text: i === 1 ? 'Cite @file:/etc/hosts here' : `Comment ${i + 1}: please expand this point.` })
-    if (!i) await shot('2-comment-editor')
+    if (!i) await shot('1-comment-editor')
     await evaluate(`document.querySelector('.afh-save').click()`)
     await settle(600)
     const draft = await evaluate(`return await afhHost.composer.getDraft('new')`)

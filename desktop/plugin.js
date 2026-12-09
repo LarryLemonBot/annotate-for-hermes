@@ -118,7 +118,7 @@ const styles = `
 .afh-secondary:hover{background:var(--afh-hover)}
 .afh-error{font-size:12px;color:var(--afh-danger);margin-top:10px}
 .afh-error:empty{display:none}
-.afh-items{list-style:none;padding:0;margin:0;max-height:min(360px,50vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.afh-items{list-style:none;padding:0;margin:0;max-height:min(480px,62vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .afh-item{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:14px 0;border-top:1px solid var(--afh-line)}
 .afh-item:first-child{padding-top:0;border-top:0}
 .afh-item:last-child{padding-bottom:0}
@@ -149,7 +149,7 @@ const styles = `
 .afh-item-head{margin-bottom:0}
 .afh-item .afh-comment-label{margin:10px 0 2px}
 .afh-item .afh-comment{margin:0;color:var(--afh-fg)}
-[data-afh="marker"]{position:fixed;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid var(--afh-bg);border-radius:12px 12px 12px 3px;background:var(--afh-accent);color:var(--ui-text-on-accent,light-dark(#fff,#101014));font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 1px 3px light-dark(#00000018,#00000050)}
+[data-afh="marker"]{position:fixed;display:flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid var(--afh-bg);border-radius:10px 10px 10px 3px;background:var(--afh-accent);color:var(--ui-text-on-accent,light-dark(#fff,#101014));font-size:11px;font-weight:600;cursor:pointer;box-shadow:0 1px 3px light-dark(#00000018,#00000050)}
 [data-afh="marker"][hidden]{display:none}
 [data-afh="marker"]:focus-visible{outline:2px solid var(--afh-accent);outline-offset:2px}
 @keyframes afh-appear{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
@@ -212,7 +212,11 @@ export function plainTextAnnotations() {
         const element = selectionElement(end)
         if (!element || element.closest?.(ROOT) || element.closest?.(EDITABLE)) return null
       }
-      const text = selection.toString()
+      // Range text, not Selection.toString(): Blink returns '' from
+      // Selection.toString() for some real selections (unfocused window,
+      // composer-focused, input-level drags) while Range.toString() always
+      // carries the exact selected text. Single-range is enforced above.
+      const text = range.toString()
       if (!text.trim()) return null
       const rects = range.getClientRects?.() || []
       const rect = rects[rects.length - 1] || range.getBoundingClientRect?.()
@@ -275,10 +279,17 @@ export class AnnotateController {
   scope() {
     if (this.host.state.focusedSessionOwner !== undefined) {
       const owner = this.host.state.focusedSessionOwner?.get?.()
-      if (!owner || typeof owner.connectionId !== 'string' || !owner.connectionId.trim() || typeof owner.profile !== 'string' || !String(owner.profile).trim()) {
-        return null
+      const connectionId = typeof owner?.connectionId === 'string' ? owner.connectionId.trim() : ''
+      const profile = typeof owner?.profile === 'string' ? owner.profile.trim() : ''
+      if (owner && connectionId && profile) {
+        return JSON.stringify([connectionId, profile, this.session()])
       }
-      return JSON.stringify([owner.connectionId.trim(), String(owner.profile).trim(), this.session()])
+      // A bound owner that vanished (or lost its profile) fails closed: staging
+      // into another source must never happen. But an owner object whose
+      // connection is still unpublished ('' before the first gateway connect,
+      // the offline/local shape) has no second source to collide with yet, so
+      // the legacy ladder below is safe and keeps annotations working offline.
+      if (owner == null || connectionId) return null
     }
     const profile = this.host.state.focusedSessionProfile?.get?.() || this.host.state.profile?.get?.() || 'default'
     return JSON.stringify([this.host.state.connectionId?.get() || 'local', profile || 'default', this.session()])
@@ -368,7 +379,11 @@ export class AnnotateController {
     this.toolbar = null
     if (!selected) return
     const scope = this.scope()
-    if (scope == null) return
+    if (scope == null) {
+      this.status.textContent = 'Annotations are unavailable until Hermes finishes connecting.'
+      return
+    }
+    this.status.textContent = ''
     const {text, range, anchor} = selected
     const captured = { text, range, anchor, session: this.session(), scope }
     this.toolbar = this.surface('toolbar')
@@ -878,8 +893,8 @@ export class AnnotateController {
         marker.hidden = !hit || !(element === hit || element?.contains(hit))
       }
       if (marker.hidden) continue
-      let left = Math.max(8, Math.min(rect.right - 10, window.innerWidth - 32))
-      let top = Math.max(8, rect.top - 23)
+      let left = Math.max(8, Math.min(rect.right - 8, window.innerWidth - 28))
+      let top = Math.max(8, rect.top - 18)
       while (placed.some(p => Math.abs(p.left - left) < 27 && Math.abs(p.top - top) < 27)) {
         if (left + 56 < window.innerWidth) left += 28
         else top += 28

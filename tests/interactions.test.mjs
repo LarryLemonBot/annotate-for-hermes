@@ -84,7 +84,7 @@ describe('compact annotation interactions',()=>{
     expect([...controller.markers.values()].map(m=>m.textContent)).toEqual(['1','2'])
     expect(new Set([...controller.markers.values()].map(m=>m.style.left)).size).toBe(2)
     right=260;window.dispatchEvent(new Event('resize'))
-    expect([...controller.markers.values()][0].style.left).toBe('250px')
+    expect([...controller.markers.values()][0].style.left).toBe('252px')
     const attachment=part();await controller.remove('chat-a',attachment,attachment.data.annotations[0].id)
     expect([...controller.markers.values()].map(m=>m.textContent)).toEqual(['1'])
     controller.dispose();expect(document.querySelector('[data-afh="marker"]')).toBeNull()
@@ -132,7 +132,7 @@ describe('compact annotation interactions',()=>{
     const [hidden,visible]=[...controller.markers.values()]
     expect(hidden.hidden).toBe(true)
     expect(visible.hidden).toBe(false)
-    expect(visible.style.left).toBe('170px')
+    expect(visible.style.left).toBe('172px')
   })
 })
 

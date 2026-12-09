@@ -8,6 +8,21 @@ describe('focusedSessionOwner scope',()=>{
   let sdk,state,controller
   afterEach(()=>{controller?.dispose()})
 
+  it('stages through the legacy ladder while the owner connection is unpublished (empty string)',async()=>{
+    ;({sdk,state}=createSdk())
+    // Offline/local shape on current Hermes: owner object exists, connectionId ''.
+    sdk.state.focusedSessionOwner={get:()=>({connectionId:'',profile:'default'})}
+    controller=new AnnotateController(sdk);controller.mount()
+    const scope=controller.scope()
+    expect(scope).toBe(JSON.stringify(['local','default','chat-a']))
+    controller.edit({text:'Offline passage',session:'chat-a',scope,anchor:{left:10,top:10,bottom:20}})
+    const input=document.querySelector('textarea');input.value='Offline comment';input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
+    await flush()
+    expect(state.writes).toBe(1)
+    expect(state.drafts.get('chat-a')).toContain('Offline passage')
+  })
+
   it('does not stage a comment into another focused owner when gateway and session IDs stay the same',async()=>{
     ;({sdk,state}=createSdk())
     let owner={connectionId:'source-a',profile:'default'}
