@@ -6,7 +6,7 @@ Point to the exact passages you want changed. Send all your feedback in one repl
 
 Select text in an assistant response, choose **Add to chat**, and add an optional comment. Repeat wherever you need changes. Your selections and comments collect in one place in your draft, ready to send with your next message.
 
-**Requires Hermes >= 0.23.2.** On stock Hermes the plugin runs in plain-text mode: your selections and comments collect in one readable quoted block at the top of your draft. When the desktop ships the native annotation API ([core proposal #146959](https://github.com/NousResearch/hermes-agent/pull/146959)), the same plugin uses a single annotation chip instead, with no change on your side. [Catalog PR](https://github.com/NousResearch/hermes-agent/pull/146960) (pending review)
+**Requires Hermes >= 0.23.2.** On stock Hermes the plugin runs in plain-text mode: your selections and comments collect in one readable quoted block at the top of your draft. When the desktop ships the native annotation API ([core proposal #146959](https://github.com/NousResearch/hermes-agent/pull/146959)), the same plugin uses a single annotation chip instead, with no change on your side. [Catalog PR](https://github.com/NousResearch/hermes-agent/pull/146960) (merged)
 
 **Tested so far:** macOS with a locally patched Hermes build (chip mode), and plain-text mode on stock v0.23.2 in a Linux development build. There is no stock macOS run yet.
 
@@ -20,7 +20,7 @@ Chip mode, captured from a locally patched Hermes desktop build with synthetic d
 - **Review in place.** Numbered markers connect feedback to the text. Click a marker (or, in chip mode, the attachment) to review, edit or remove comments before sending.
 - **Send together.** Each passage stays paired with its comment. Adding an annotation never sends a message automatically.
 
-The interface uses Hermes theme colors and typography. It supports up to 100 annotations per run, subject to text-size and model-context limits.
+The interface uses Hermes theme colors and typography. It supports up to 1,000 annotations per run, subject to text-size and model-context limits.
 
 ## Install
 

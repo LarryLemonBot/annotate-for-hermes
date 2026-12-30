@@ -202,3 +202,23 @@ describe('large annotation batches',()=>{
     expect(state.submits).toBe(0)
   })
 })
+
+describe('Style A minimal chrome',()=>{
+  it('omits the dictation button when the host dictation API is unavailable',()=>{
+    delete sdk.composer.dictation
+    controller.edit(captured('Stock Hermes passage'))
+    expect(document.querySelector('.afh-comment-bar .afh-dictate')).toBeNull()
+    expect(document.querySelector('.afh-comment-bar .afh-save')).not.toBeNull()
+  })
+  it('keeps review boilerplate and numbers screen-reader-only while exposing exact text',async()=>{
+    await save('Quoted passage here','Concise feedback')
+    await controller.open({value:part().value,editable:true})
+    const row=controller.panel.querySelector('.afh-item')
+    expect(row.querySelector('.afh-number').classList.contains('afh-sr-only')).toBe(true)
+    expect(row.querySelector('.afh-comment-label').classList.contains('afh-sr-only')).toBe(true)
+    const selectedLabel=[...row.querySelectorAll('span')].find(el=>el.textContent==='Selected text:')
+    expect(selectedLabel?.classList.contains('afh-sr-only')).toBe(true)
+    expect(row.querySelector('.afh-quote').textContent).toBe('Quoted passage here')
+    expect(row.querySelector('.afh-comment').textContent).toBe('Concise feedback')
+  })
+})

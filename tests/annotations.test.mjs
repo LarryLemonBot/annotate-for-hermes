@@ -99,7 +99,7 @@ describe('selection popup polish',()=>{
     const rules=[...controller.style.sheet.cssRules]
     const css=selector=>rules.find(rule=>rule.selectorText===selector).style
     expect(css('.afh-toolbar').height).toBe('28px')
-    expect(css('.afh-toolbar').borderRadius).toBe('8px')
+    expect(css('.afh-toolbar').borderRadius).toBe('999px')
     expect(css('.afh-panel').width).toBe('320px')
     expect(css('.afh-surface').animation).toContain('120ms cubic-bezier(.2,0,0,1)')
     expect(css('.afh-panel').animationDuration).toBe('160ms')
@@ -119,8 +119,8 @@ describe('selection popup polish',()=>{
     expect(controller.style.textContent).toContain('prefers-reduced-motion:reduce')
     expect(controller.style.textContent).toContain('.afh-input:focus-visible')
     expect(controller.style.textContent).not.toContain('textarea:focus-visible{outline')
-    expect(controller.style.textContent).toContain('underline dashed')
-    expect(controller.style.textContent).toContain('var(--ui-accent,#2563eb) 9%')
+    expect(controller.style.textContent).not.toContain('underline dashed')
+    expect(controller.style.textContent).toContain('var(--ui-accent,light-dark(#2563eb,#6395f6)) 16%')
   })
   it('labels the toolbar, editor controls and Escape hint',async()=>{
     api.captureSelection=()=>capture();controller.offer()
